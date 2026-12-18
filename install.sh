@@ -23,6 +23,7 @@ command -v parec >/dev/null 2>&1 || MISSING_PKGS+=(pulseaudio-utils)
 command -v playerctl >/dev/null 2>&1 || MISSING_PKGS+=(playerctl)
 command -v python3 >/dev/null 2>&1 || MISSING_PKGS+=(python3)
 python3 -m venv --help >/dev/null 2>&1 || MISSING_PKGS+=(python3-venv)
+python3 -c "import tkinter" >/dev/null 2>&1 || MISSING_PKGS+=(python3-tk)
 
 if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
     echo "Eksik sistem paketleri kuruluyor: ${MISSING_PKGS[*]}"
@@ -73,7 +74,11 @@ Icon=audio-wall
 Terminal=false
 Categories=AudioVideo;Graphics;
 StartupNotify=false
-Actions=DesktopMode;OverlayMode;ConfigEdit;StopApp;
+Actions=SettingsWindow;DesktopMode;OverlayMode;StopApp;
+
+[Desktop Action SettingsWindow]
+Name=Ayarlar Penceresi
+Exec=$BIN_DIR/audio-wall --settings
 
 [Desktop Action DesktopMode]
 Name=Duvar Kağıdı Modu
@@ -83,14 +88,22 @@ Exec=$BIN_DIR/audio-wall --mode desktop
 Name=Overlay (Ambilight) Modu
 Exec=$BIN_DIR/audio-wall --mode overlay
 
-[Desktop Action ConfigEdit]
-Name=Ayarları Düzenle (config.toml)
-Exec=$BIN_DIR/audio-wall --config
-
 [Desktop Action StopApp]
 Name=Durdur
 Exec=$BIN_DIR/audio-wall --stop
 EOF_DESK
+
+cat << EOF_S_DESK > "$APPS_DIR/audio-wall-settings.desktop"
+[Desktop Entry]
+Type=Application
+Name=Audio Wall Ayarları
+Comment=Monitör seçimi, mod ve görünüm ayarları
+Exec=$BIN_DIR/audio-wall --settings
+Icon=audio-wall
+Terminal=false
+Categories=AudioVideo;Settings;
+StartupNotify=false
+EOF_S_DESK
 
 if [ "$ENABLE_AUTOSTART" -eq 1 ]; then
     mkdir -p "$AUTOSTART_DIR"
@@ -112,11 +125,6 @@ command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" || true
 
 echo ""
-echo "Kurulum tamamlandı!"
-echo "  Uygulama menüsünde 'Audio Wall' olarak görebilirsin."
-echo "  Sağ tık eylemleri: Duvar Kağıdı / Overlay / Ayarlar / Durdur"
-echo "  Ayar dosyası: $CONFIG_DIR/config.toml"
-case ":$PATH:" in
-    *":$BIN_DIR:"*) echo "  Terminalden doğrudan: audio-wall" ;;
-    *) echo "  Not: $BIN_DIR henüz PATH içinde değil. Terminali yeniden aç veya '$BIN_DIR/audio-wall' kullan." ;;
-esac
+echo "Kurulum tamamlandı (v0.2.0)!"
+echo "  Uygulama menüsü: 'Audio Wall' ve 'Audio Wall Ayarları'"
+echo "  Terminalden ayarlar penceresi: $BIN_DIR/audio-wall --settings"

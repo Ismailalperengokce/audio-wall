@@ -1,4 +1,5 @@
 import argparse
+import json
 import math
 import os
 import signal
@@ -13,6 +14,7 @@ from . import __version__
 from .audio import AudioState, AudioWorker
 from .colors import ColorState, ColorWorker, parse_palette
 from .config import VALID_MODES, ensure_default_config, load_config
+from .monitors import list_monitors
 from .shaders import FRAGMENT_SHADER, VERTEX_SHADER
 from .x11 import apply_x11_window_mode, sync_x11_geometry
 
@@ -34,6 +36,8 @@ def _is_audio_wall_pid(pid: int) -> bool:
         return False
     try:
         cmdline = cmdline_path.read_bytes().decode("utf-8", errors="ignore")
+        if "--settings" in cmdline or "--list-monitors" in cmdline:
+            return False
         return "audio_wall" in cmdline or "audio-wall" in cmdline
     except OSError:
         return False
@@ -116,6 +120,9 @@ def main() -> None:
     parser.add_argument("--mode", choices=VALID_MODES, help="Çalışma modu: desktop, overlay veya window")
     parser.add_argument("--opaque", action="store_true", help="Şeffaf arka plan yerine koyu arka plan kullan")
     parser.add_argument("--no-album-colors", action="store_true", help="Albüm kapağı rengi çekmeyi devre dışı bırak")
+    parser.add_argument("--settings", action="store_true", help="Görsel ayarlar penceresini aç")
+    parser.add_argument("--list-monitors", action="store_true", help="Algılanan monitörleri listele")
+    parser.add_argument("--json", action="store_true", help="--list-monitors çıktısını JSON olarak ver")
     parser.add_argument("--stop", action="store_true", help="Arka planda çalışan audio-wall örneğini durdur")
     parser.add_argument("--status", action="store_true", help="Çalışma durumunu göster")
     parser.add_argument("--config", action="store_true", help="config.toml dosyasını oluştur ve aç")
@@ -124,6 +131,21 @@ def main() -> None:
 
     if args.version:
         print(f"audio-wall {__version__}")
+        return
+    if args.settings:
+        from .settings_gui import run_settings_gui
+        run_settings_gui()
+        return
+    if args.list_monitors:
+        mons = list_monitors()
+        if args.json:
+            print(json.dumps(mons, ensure_ascii=False))
+        else:
+            if not mons:
+                print("Hiçbir monitör algılanamadı.")
+            for m in mons:
+                tag = " [Ana]" if m["primary"] else ""
+                print(f"{m['index']}: {m['name']} ({m['width']}x{m['height']}){tag}")
         return
     if args.config:
         open_config()
@@ -151,7 +173,6 @@ def main() -> None:
     mode = cfg.mode
     transparent = (mode in ("overlay", "desktop")) and (not cfg.opaque)
 
-    # Önceki örnek açıksa (örneğin mod değiştirilirken) temizce kapat
     stop_existing_instance()
 
     if not glfw.init():

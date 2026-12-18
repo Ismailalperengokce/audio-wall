@@ -46,7 +46,11 @@ Icon=audio-wall
 Terminal=false
 Categories=AudioVideo;Graphics;
 StartupNotify=false
-Actions=DesktopMode;OverlayMode;ConfigEdit;StopApp;
+Actions=SettingsWindow;DesktopMode;OverlayMode;StopApp;
+
+[Desktop Action SettingsWindow]
+Name=Ayarlar Penceresi
+Exec=/usr/bin/audio-wall --settings
 
 [Desktop Action DesktopMode]
 Name=Duvar Kağıdı Modu
@@ -56,14 +60,22 @@ Exec=/usr/bin/audio-wall --mode desktop
 Name=Overlay (Ambilight) Modu
 Exec=/usr/bin/audio-wall --mode overlay
 
-[Desktop Action ConfigEdit]
-Name=Ayarları Düzenle (config.toml)
-Exec=/usr/bin/audio-wall --config
-
 [Desktop Action StopApp]
 Name=Durdur
 Exec=/usr/bin/audio-wall --stop
 EOF_DEB_DESK
+
+cat << 'EOF_DEB_SDESK' > "$STAGE/usr/share/applications/audio-wall-settings.desktop"
+[Desktop Entry]
+Type=Application
+Name=Audio Wall Ayarları
+Comment=Monitör seçimi, mod ve görünüm ayarları
+Exec=/usr/bin/audio-wall --settings
+Icon=audio-wall
+Terminal=false
+Categories=AudioVideo;Settings;
+StartupNotify=false
+EOF_DEB_SDESK
 
 cat << EOF_CTRL > "$STAGE/DEBIAN/control"
 Package: ${PKG_NAME}
@@ -71,12 +83,12 @@ Version: ${VERSION}
 Section: graphics
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.11), python3-venv, pulseaudio-utils, playerctl, libgl1, libglfw3, x11-utils
+Depends: python3 (>= 3.11), python3-venv, python3-tk, pulseaudio-utils, playerctl, libgl1, libglfw3, x11-utils
 Maintainer: Nuri Baran İbiş
 Description: Music-reactive multi-monitor edge glow wallpaper for Linux X11
  Captures system audio via PipeWire/PulseAudio loopback and extracts
  dominant colors from MPRIS players (such as Spotify) to render smooth
- GLSL edge glow waves across all connected monitors.
+ GLSL edge glow waves across selected monitors, including a GUI settings menu.
 EOF_CTRL
 
 cat << 'EOF_POSTINST' > "$STAGE/DEBIAN/postinst"
@@ -108,4 +120,3 @@ chmod 0755 "$STAGE/DEBIAN" "$STAGE/DEBIAN/postinst" "$STAGE/DEBIAN/postrm"
 dpkg-deb --build --root-owner-group "$STAGE" "$OUT"
 echo ""
 echo ".deb paketi hazır: $OUT"
-echo "Not: .deb kurulumu sırasında postinst adımı Python bağımlılıkları için internet bağlantısı kullanır."

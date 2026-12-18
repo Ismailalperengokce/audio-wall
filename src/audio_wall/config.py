@@ -1,3 +1,4 @@
+import json
 import os
 import tomllib
 from dataclasses import dataclass, field
@@ -66,6 +67,14 @@ class AppConfig:
     glow_intensity: float = 1.0
 
 
+def _toml_str(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _toml_bool(value: bool) -> str:
+    return "true" if value else "false"
+
+
 def get_config_path() -> Path:
     base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
     return base / "audio-wall" / "config.toml"
@@ -132,3 +141,55 @@ def load_config() -> AppConfig:
         cfg.glow_intensity = max(float(visual.get("glow_intensity", cfg.glow_intensity)), 0.1)
 
     return cfg
+
+
+def save_config(cfg: AppConfig) -> Path:
+    path = get_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    mode = cfg.mode if cfg.mode in VALID_MODES else "desktop"
+    if isinstance(cfg.monitors, list) and cfg.monitors:
+        cleaned = sorted({int(i) for i in cfg.monitors if int(i) >= 0})
+        monitors_val = "[" + ", ".join(str(i) for i in cleaned) + "]"
+    else:
+        monitors_val = _toml_str("all")
+
+    palette = [c.strip() for c in cfg.default_palette if c.strip()][:3]
+    if not palette:
+        palette = ["#00e6ff", "#ff2985", "#7d4dff"]
+    while len(palette) < 3:
+        palette.append(palette[0])
+    palette_val = "[" + ", ".join(_toml_str(c) for c in palette) + "]"
+
+    content = f"""[general]
+mode = {_toml_str(mode)}
+opaque = {_toml_bool(cfg.opaque)}
+monitors = {monitors_val}
+
+[audio]
+rate = {max(int(cfg.rate), 8000)}
+chunk = {max(int(cfg.chunk), 256)}
+sink_source = {_toml_str(cfg.sink_source.strip())}
+bass_gain = {round(max(float(cfg.bass_gain), 0.0), 3)}
+mid_gain = {round(max(float(cfg.mid_gain), 0.0), 3)}
+high_gain = {round(max(float(cfg.high_gain), 0.0), 3)}
+attack_tau = {round(max(float(cfg.attack_tau), 0.001), 3)}
+release_tau = {round(max(float(cfg.release_tau), 0.001), 3)}
+silence_threshold = {round(max(float(cfg.silence_threshold), 0.0), 3)}
+idle_after_seconds = {round(max(float(cfg.idle_after_seconds), 0.1), 2)}
+idle_fps = {max(int(cfg.idle_fps), 1)}
+
+[colors]
+use_album_colors = {_toml_bool(cfg.use_album_colors)}
+preferred_player = {_toml_str(cfg.preferred_player.strip() or "spotify")}
+poll_seconds = {round(max(float(cfg.color_poll_seconds), 0.5), 2)}
+lerp_tau = {round(max(float(cfg.color_lerp_tau), 0.05), 2)}
+default_palette = {palette_val}
+
+[visual]
+edge_base_width = {round(max(float(cfg.edge_base_width), 0.005), 3)}
+edge_bass_width = {round(max(float(cfg.edge_bass_width), 0.0), 3)}
+glow_intensity = {round(max(float(cfg.glow_intensity), 0.1), 2)}
+"""
+    path.write_text(content, encoding="utf-8")
+    return path

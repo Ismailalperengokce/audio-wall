@@ -8,6 +8,7 @@ fi
 rm -rf "$HOME/.local/share/audio-wall"
 rm -f "$HOME/.local/bin/audio-wall"
 rm -f "$HOME/.local/share/applications/audio-wall.desktop"
+rm -f "$HOME/.local/share/applications/audio-wall-settings.desktop"
 rm -f "$HOME/.config/autostart/audio-wall.desktop"
 rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/audio-wall.svg"
 
