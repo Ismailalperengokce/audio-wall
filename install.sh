@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="$HOME/.local/share/audio-wall"
+BIN_DIR="$HOME/.local/bin"
+APPS_DIR="$HOME/.local/share/applications"
+ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
+CONFIG_DIR="$HOME/.config/audio-wall"
+AUTOSTART_DIR="$HOME/.config/autostart"
+ENABLE_AUTOSTART=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --autostart) ENABLE_AUTOSTART=1 ;;
+        *) echo "Bilinmeyen seçenek: $arg (kullanım: ./install.sh [--autostart])"; exit 1 ;;
+    esac
+done
+
+MISSING_PKGS=()
+command -v pactl >/dev/null 2>&1 || MISSING_PKGS+=(pulseaudio-utils)
+command -v parec >/dev/null 2>&1 || MISSING_PKGS+=(pulseaudio-utils)
+command -v playerctl >/dev/null 2>&1 || MISSING_PKGS+=(playerctl)
+command -v python3 >/dev/null 2>&1 || MISSING_PKGS+=(python3)
+python3 -m venv --help >/dev/null 2>&1 || MISSING_PKGS+=(python3-venv)
+
+if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
+    echo "Eksik sistem paketleri kuruluyor: ${MISSING_PKGS[*]}"
+    if command -v apt-get >/dev/null 2>&1; then
+        sudo apt-get update
+        sudo apt-get install -y "${MISSING_PKGS[@]}" libgl1-mesa-dev libglfw3 x11-utils
+    else
+        echo "Lütfen şu paketleri dağıtımınızın paket yöneticisiyle kurun: ${MISSING_PKGS[*]}"
+        exit 1
+    fi
+fi
+
+mkdir -p "$APP_DIR" "$BIN_DIR" "$APPS_DIR" "$ICON_DIR" "$CONFIG_DIR"
+
+rm -rf "$APP_DIR/src" "$APP_DIR/assets"
+cp -r "$SCRIPT_DIR/src" "$APP_DIR/src"
+cp -r "$SCRIPT_DIR/assets" "$APP_DIR/assets"
+cp "$SCRIPT_DIR/requirements.txt" "$APP_DIR/requirements.txt"
+cp "$SCRIPT_DIR/pyproject.toml" "$APP_DIR/pyproject.toml"
+cp "$SCRIPT_DIR/config.example.toml" "$APP_DIR/config.example.toml"
+
+if [ ! -d "$APP_DIR/.venv" ]; then
+    python3 -m venv "$APP_DIR/.venv"
+fi
+"$APP_DIR/.venv/bin/pip" install --upgrade pip >/dev/null
+"$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt"
+
+cat << 'EOF_WRAP' > "$BIN_DIR/audio-wall"
+#!/usr/bin/env bash
+export PYTHONPATH="$HOME/.local/share/audio-wall/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$HOME/.local/share/audio-wall/.venv/bin/python" -m audio_wall "$@"
+EOF_WRAP
+chmod +x "$BIN_DIR/audio-wall"
+
+cp "$SCRIPT_DIR/assets/audio-wall.svg" "$ICON_DIR/audio-wall.svg"
+
+if [ ! -f "$CONFIG_DIR/config.toml" ]; then
+    cp "$SCRIPT_DIR/config.example.toml" "$CONFIG_DIR/config.toml"
+fi
+
+cat << EOF_DESK > "$APPS_DIR/audio-wall.desktop"
+[Desktop Entry]
+Type=Application
+Name=Audio Wall
+Comment=Müziğe duyarlı çoklu monitör kenar ışığı
+Exec=$BIN_DIR/audio-wall
+Icon=audio-wall
+Terminal=false
+Categories=AudioVideo;Graphics;
+StartupNotify=false
+Actions=DesktopMode;OverlayMode;ConfigEdit;StopApp;
+
+[Desktop Action DesktopMode]
+Name=Duvar Kağıdı Modu
+Exec=$BIN_DIR/audio-wall --mode desktop
+
+[Desktop Action OverlayMode]
+Name=Overlay (Ambilight) Modu
+Exec=$BIN_DIR/audio-wall --mode overlay
+
+[Desktop Action ConfigEdit]
+Name=Ayarları Düzenle (config.toml)
+Exec=$BIN_DIR/audio-wall --config
+
+[Desktop Action StopApp]
+Name=Durdur
+Exec=$BIN_DIR/audio-wall --stop
+EOF_DESK
+
+if [ "$ENABLE_AUTOSTART" -eq 1 ]; then
+    mkdir -p "$AUTOSTART_DIR"
+    cat << EOF_AUTO > "$AUTOSTART_DIR/audio-wall.desktop"
+[Desktop Entry]
+Type=Application
+Name=Audio Wall
+Comment=Müziğe duyarlı çoklu monitör kenar ışığı
+Exec=$BIN_DIR/audio-wall
+Icon=audio-wall
+Terminal=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3
+EOF_AUTO
+    echo "Otomatik başlatma etkinleştirildi: $AUTOSTART_DIR/audio-wall.desktop"
+fi
+
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" || true
+
+echo ""
+echo "Kurulum tamamlandı!"
+echo "  Uygulama menüsünde 'Audio Wall' olarak görebilirsin."
+echo "  Sağ tık eylemleri: Duvar Kağıdı / Overlay / Ayarlar / Durdur"
+echo "  Ayar dosyası: $CONFIG_DIR/config.toml"
+case ":$PATH:" in
+    *":$BIN_DIR:"*) echo "  Terminalden doğrudan: audio-wall" ;;
+    *) echo "  Not: $BIN_DIR henüz PATH içinde değil. Terminali yeniden aç veya '$BIN_DIR/audio-wall' kullan." ;;
+esac

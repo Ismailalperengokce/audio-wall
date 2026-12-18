@@ -1,0 +1,29 @@
+[general]
+mode = "desktop"          # "desktop" | "overlay" | "window"
+opaque = false            # true yapılırsa şeffaflık yerine koyu arka plan kullanılır
+monitors = "all"          # "all" veya monitör indeks listesi, örn: [0, 1]
+
+[audio]
+rate = 44100
+chunk = 1024
+sink_source = ""          # Boş bırakılırsa varsayılan ses çıkışının .monitor kaynağı seçilir
+bass_gain = 2.2
+mid_gain = 4.6
+high_gain = 8.0
+attack_tau = 0.035        # Vuruşta yükselme süresi (saniye)
+release_tau = 0.22        # Sessizlikte sönümleme süresi (saniye)
+silence_threshold = 0.02  # Akıllı uyku eşiği
+idle_after_seconds = 3.0  # Sessizlikten kaç saniye sonra düşük FPS'e geçilsin
+idle_fps = 8              # Uyku modunda saniyedeki kare sayısı
+
+[colors]
+use_album_colors = true
+preferred_player = "spotify"
+poll_seconds = 2.0
+lerp_tau = 0.9            # Şarkı değişiminde renk geçiş süresi (saniye)
+default_palette = ["#00e6ff", "#ff2985", "#7d4dff"]
+
+[visual]
+edge_base_width = 0.045
+edge_bass_width = 0.16
+glow_intensity = 1.0

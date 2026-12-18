@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audio-wall"
+version = "0.1.0"
+description = "Müzik ritmine duyarlı, çoklu monitör destekli GLSL kenar ışığı (Linux X11)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Nuri Baran İbiş" }]
+dependencies = [
+    "numpy>=2.0",
+    "moderngl>=5.10",
+    "glfw>=2.7",
+    "pillow>=10.0",
+    "python-xlib>=0.33",
+]
+
+[project.scripts]
+audio-wall = "audio_wall.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

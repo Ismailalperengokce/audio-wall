@@ -1,0 +1,5 @@
+numpy>=2.0
+moderngl>=5.10
+glfw>=2.7
+pillow>=10.0
+python-xlib>=0.33
